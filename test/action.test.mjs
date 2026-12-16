@@ -10,11 +10,13 @@ test("action.yml is a composite action with a name and description", () => {
   assert.ok(action.name && action.description);
 });
 
-test("engine-version is required, the other inputs have defaults", () => {
-  assert.equal(action.inputs["engine-version"].required, true);
-  for (const [name, input] of Object.entries(action.inputs)) {
-    if (name !== "engine-version") assert.notEqual(input.default, undefined, `${name} needs a default`);
-  }
+test("every input has a default, so a bare `uses:` works", () => {
+  for (const [name, input] of Object.entries(action.inputs)) assert.notEqual(input.default, undefined, `${name} needs a default`);
+});
+
+test("the action carries no engine: nothing installs or runs webapp-pipeline", () => {
+  const text = readFileSync("action.yml", "utf8");
+  assert.doesNotMatch(text, /npm install|webapp_pipeline|webapp-pipeline "/);
 });
 
 test("every run step names its shell", () => {

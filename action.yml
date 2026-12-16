@@ -1,27 +1,28 @@
-name: Gantry pipeline
-description: Run the webapp-pipeline engine on this repository, as Gantry asks.
+name: Gantry collector
+description: Run the open-source scanners on this repository and upload their raw output for Gantry to analyze.
 author: Gantry
 branding:
   icon: shield
   color: orange
 
 inputs:
-  engine-version:
-    description: The webapp-pipeline tag to run, such as v0.6.0. Gantry sets it.
-    required: true
-  command:
-    description: The engine command and its arguments, such as "run --events".
-    required: false
-    default: run
   working-directory:
     description: Where the project's webapp-pipeline.json is.
     required: false
     default: .
+  artifact-name:
+    description: The name of the uploaded artifact. Gantry looks for this name.
+    required: false
+    default: gantry-bundle
+  timeout:
+    description: Seconds each scanner may run before it counts as failed.
+    required: false
+    default: "300"
 
 outputs:
-  exit-code:
-    description: The engine's exit code (0 passed, 1 failed or blocked, 2 a scanner failed or bad usage, 130 cancelled).
-    value: ${{ steps.engine.outputs.exit-code }}
+  artifact-name:
+    description: The artifact the bundle was uploaded as.
+    value: ${{ inputs.artifact-name }}
 
 runs:
   using: composite
@@ -34,30 +35,29 @@ runs:
     - name: Check the inputs
       shell: bash
       env:
-        ENGINE_VERSION: ${{ inputs.engine-version }}
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        TIMEOUT: ${{ inputs.timeout }}
       run: |
-        if [[ ! "$ENGINE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          echo "::error::engine-version must be a tag such as v0.6.0, got: $ENGINE_VERSION"
+        if [[ ! "$ARTIFACT_NAME" =~ ^[A-Za-z0-9._-]{1,80}$ ]]; then
+          echo "::error::artifact-name may only use letters, digits, dots, dashes and underscores"
+          exit 2
+        fi
+        if [[ ! "$TIMEOUT" =~ ^[0-9]{1,4}$ ]]; then
+          echo "::error::timeout must be a whole number of seconds"
           exit 2
         fi
 
-    - name: Install the engine
+    - name: Run the scanners
       shell: bash
       env:
-        ENGINE_VERSION: ${{ inputs.engine-version }}
-      run: npm install --global --no-audit --no-fund "github:Davidepaalte/webapp_pipeline#${ENGINE_VERSION}"
+        WORKDIR: ${{ inputs.working-directory }}
+        TIMEOUT: ${{ inputs.timeout }}
+      run: node "$GITHUB_ACTION_PATH/src/collect.mjs" --dir "$WORKDIR" --out "$RUNNER_TEMP/gantry-bundle" --timeout "$TIMEOUT"
 
-    - name: Run the engine
-      id: engine
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      env:
-        ENGINE_COMMAND: ${{ inputs.command }}
-      run: |
-        read -r -a args <<< "$ENGINE_COMMAND"
-        set +e
-        webapp-pipeline "${args[@]}"
-        code=$?
-        set -e
-        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-        exit "$code"
+    - name: Upload what the scanners found
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/gantry-bundle
+        retention-days: 14
+        if-no-files-found: error
