@@ -1,0 +1,21 @@
+{
+  "$comment": "Every blocking and warning rule for the security stage, in one place. Loosening anything here — a threshold, an exception, the mode — should need the owner's word; tightening should not. Levels, low to high: info, low, medium, high, critical. Start in report mode, triage the first findings, then switch to enforce.",
+
+  "mode": "report",
+
+  "block": {
+    "default": "high",
+    "secrets": "low",
+    "shell": "medium",
+    "sast": "high",
+    "sca-runtime": "high",
+    "sca-dev": "critical",
+    "db-lint": "high"
+  },
+
+  "warn": {
+    "default": "low"
+  },
+
+  "exceptions": []
+}

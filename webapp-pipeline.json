@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/webapp-pipeline/schemas/webapp-pipeline.schema.json",
+  "version": 1,
+  "stages": [
+    { "name": "test", "run": ["npm", "test"] },
+    { "name": "security", "builtin": "security", "skippable": true },
+    { "name": "package", "builtin": "package" }
+  ],
+  "scanners": {
+    "secrets": { "history": true },
+    "shell": { "paths": ["**/*.sh"] },
+    "sast": { "paths": ["test", "action.yml"], "rules": ["p/default", "p/github-actions", "p/secrets"] },
+    "sca": { "lockfiles": ["package-lock.json"] }
+  },
+  "release": { "branch": "main", "tagPrefix": "v", "title": "gantry-action {tag}" }
+}

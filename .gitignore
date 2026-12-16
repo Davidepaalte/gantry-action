@@ -1,0 +1,6 @@
+node_modules
+.env
+
+# webapp-pipeline: run output and release archives, never committed
+.pipeline
+releases

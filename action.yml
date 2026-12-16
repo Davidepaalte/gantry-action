@@ -1,0 +1,63 @@
+name: Gantry pipeline
+description: Run the webapp-pipeline engine on this repository, as Gantry asks.
+author: Gantry
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  engine-version:
+    description: The webapp-pipeline tag to run, such as v0.6.0. Gantry sets it.
+    required: true
+  command:
+    description: The engine command and its arguments, such as "run --events".
+    required: false
+    default: run
+  working-directory:
+    description: Where the project's webapp-pipeline.json is.
+    required: false
+    default: .
+
+outputs:
+  exit-code:
+    description: The engine's exit code (0 passed, 1 failed or blocked, 2 a scanner failed or bad usage, 130 cancelled).
+    value: ${{ steps.engine.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+
+    - name: Check the inputs
+      shell: bash
+      env:
+        ENGINE_VERSION: ${{ inputs.engine-version }}
+      run: |
+        if [[ ! "$ENGINE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::engine-version must be a tag such as v0.6.0, got: $ENGINE_VERSION"
+          exit 2
+        fi
+
+    - name: Install the engine
+      shell: bash
+      env:
+        ENGINE_VERSION: ${{ inputs.engine-version }}
+      run: npm install --global --no-audit --no-fund "github:Davidepaalte/webapp_pipeline#${ENGINE_VERSION}"
+
+    - name: Run the engine
+      id: engine
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ENGINE_COMMAND: ${{ inputs.command }}
+      run: |
+        read -r -a args <<< "$ENGINE_COMMAND"
+        set +e
+        webapp-pipeline "${args[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit "$code"

@@ -1,0 +1,17 @@
+{
+  "name": "gantry-action",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The GitHub Action Gantry adds to customers' repositories: runs the webapp-pipeline engine and reports back to Gantry.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "webapp-pipeline": "github:Davidepaalte/webapp_pipeline#v0.6.0",
+    "yaml": "^2.9.1"
+  }
+}
