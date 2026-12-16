@@ -9,7 +9,7 @@
   "scanners": {
     "secrets": { "history": true },
     "shell": { "paths": ["**/*.sh"] },
-    "sast": { "paths": ["test", "action.yml"], "rules": ["p/default", "p/github-actions", "p/secrets"] },
+    "sast": { "paths": ["src", "test", "action.yml", "templates"], "rules": ["p/default", "p/github-actions", "p/secrets"] },
     "sca": { "lockfiles": ["package-lock.json"] }
   },
   "release": { "branch": "main", "tagPrefix": "v", "title": "gantry-action {tag}" }

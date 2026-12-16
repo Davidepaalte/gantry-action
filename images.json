@@ -1,0 +1,19 @@
+{
+  "$comment": "Copied from the engine's images.json. The collector runs the same scanners from the same digests, so a run here finds what a local run finds. Update both together.",
+  "gitleaks": {
+    "image": "zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
+    "version": "8.30.1"
+  },
+  "shellcheck": {
+    "image": "koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d",
+    "version": "0.11.0"
+  },
+  "semgrep": {
+    "image": "semgrep/semgrep@sha256:32e459968daabe7ab86968184a29109b9564aa00392401156f9788452b42786b",
+    "version": "1.178.0"
+  },
+  "osv-scanner": {
+    "image": "ghcr.io/google/osv-scanner@sha256:afd838850ac1a0fcc15ff4a041dc9ba11123c3f0d2666217a5f0fcf9222b55fa",
+    "version": "2.6.0"
+  }
+}

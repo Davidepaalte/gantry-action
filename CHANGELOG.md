@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Action is now a collector: it runs gitleaks, shellcheck, semgrep and osv-scanner from pinned images and uploads their raw output, with a manifest of each tool's exit code, for Gantry to analyze. It no longer installs or runs the engine, so the engine can stay private. The `engine-version`, `command` inputs and `exit-code` output are gone.
+- Added a workflow template (`templates/gantry.yml`).
+
 ## v0.1.0 — 2026-12-16
 
 - First tagged release.

@@ -1,0 +1,45 @@
+# Added to a project by Gantry. Edit the checks (the "Checks" steps) freely;
+# keep the checkout depth and the last two steps, Gantry reads their output.
+name: Gantry
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gantry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Checks: the project's own commands, as Gantry's pipeline lists them.
+      - name: Lint
+        run: npm run lint --if-present
+      - name: Test
+        run: npm test --if-present
+      - name: Build
+        run: npm run build --if-present
+
+      # Scan, and hand the raw output to Gantry. This runs even when a check
+      # above failed, so a failing build still gets a security report.
+      - name: Collect
+        if: ${{ !cancelled() }}
+        # Gantry writes the release's full commit SHA here when it adds this file.
+        uses: Davidepaalte/gantry-action@v0.2.0
