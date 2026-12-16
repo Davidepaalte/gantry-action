@@ -1,6 +1,6 @@
 {
   "name": "gantry-action",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The GitHub Action Gantry adds to customers' repositories: runs the webapp-pipeline engine and reports back to Gantry.",
   "type": "module",
