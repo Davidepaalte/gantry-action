@@ -126,6 +126,14 @@ describe("the workflow template", () => {
       assert.match(text, new RegExp(`${s.uses.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")} # v\\d+\\.\\d+\\.\\d+`), `${s.uses} has no version note`);
     }
   });
+  test("the build is kept for deploys only when the checks passed, never for a pull request", () => {
+    const keep = steps.find((s) => s.name === "Keep the build");
+    assert.ok(keep, "no Keep the build step");
+    assert.equal(keep.with.name, "gantry-build");
+    assert.equal(keep.if, "${{ success() && github.event_name != 'pull_request' }}");
+    assert.equal(steps.at(-1), keep, "it comes after Collect");
+  });
+  test("starting a run from Gantry always works", () => assert.ok("workflow_dispatch" in wf.on));
   test("Gantry's pinned commit is the tag the note names", () => {
     const text = readFileSync(new URL("../templates/gantry.yml", import.meta.url), "utf8");
     const m = /Davidepaalte\/gantry-action@([0-9a-f]{40}) # (v[\d.]+)/.exec(text);
