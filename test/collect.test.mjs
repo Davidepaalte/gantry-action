@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -116,12 +117,26 @@ describe("the workflow template", () => {
     assert.equal(c.with["fetch-depth"], 0);
     assert.equal(c.with["persist-credentials"], false);
   });
-  test("third-party actions are pinned to a commit; Gantry's own to a version tag", () => {
+  test("every action, Gantry's own included, is pinned to a commit with its version noted", () => {
+    // YAML drops comments, so read the version notes from the text.
+    const text = readFileSync(new URL("../templates/gantry.yml", import.meta.url), "utf8");
     for (const s of steps) {
       if (!s.uses) continue;
-      if (s.uses.startsWith("Davidepaalte/gantry-action@")) assert.match(s.uses, /@v\d+\.\d+\.\d+$/);
-      else assert.match(s.uses, /@[0-9a-f]{40}$/, s.uses);
+      assert.match(s.uses, /@[0-9a-f]{40}$/, s.uses);
+      assert.match(text, new RegExp(`${s.uses.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")} # v\\d+\\.\\d+\\.\\d+`), `${s.uses} has no version note`);
     }
+  });
+  test("Gantry's pinned commit is the tag the note names", () => {
+    const text = readFileSync(new URL("../templates/gantry.yml", import.meta.url), "utf8");
+    const m = /Davidepaalte\/gantry-action@([0-9a-f]{40}) # (v[\d.]+)/.exec(text);
+    assert.ok(m, "gantry-action is not pinned with a note");
+    let tagged;
+    try {
+      tagged = execFileSync("git", ["rev-parse", `${m[2]}^{commit}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+      return; // a shallow clone without tags cannot check this
+    }
+    assert.equal(m[1], tagged);
   });
   test("the scan still runs when a check failed", () => {
     const c = steps.find((s) => s.uses?.startsWith("Davidepaalte/gantry-action"));
