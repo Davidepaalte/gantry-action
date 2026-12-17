@@ -22,7 +22,7 @@ Gantry adds `.github/workflows/gantry.yml` by pull request ([templates/gantry.ym
   with:
     fetch-depth: 0          # the secret scan reads every commit
     persist-credentials: false
-- uses: Davidepaalte/gantry-action@v0.2.0
+- uses: Davidepaalte/gantry-action@90c7b35b7e2a5155c57ff603cc6ecd9fe185eaab # v0.2.0
 ```
 
 | Input | Default | |
