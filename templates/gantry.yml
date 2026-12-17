@@ -1,5 +1,9 @@
 # Added to a project by Gantry. Edit the checks (the "Checks" steps) freely;
-# keep the checkout depth and the last two steps, Gantry reads their output.
+# keep the checkout depth and the Collect step, Gantry reads its output.
+# "Keep the build" is what Gantry deploys to cPanel: point its path at your
+# build (a folder or a .zip). Remove it if Gantry doesn't deploy this project.
+# What starts a run (the on: block) is set in Gantry's project settings, which
+# change it by pull request; Run pipeline in Gantry always works.
 name: Gantry
 
 on:
@@ -43,3 +47,15 @@ jobs:
         if: ${{ !cancelled() }}
         # Gantry writes the release's full commit SHA here when it adds this file.
         uses: Davidepaalte/gantry-action@90c7b35b7e2a5155c57ff603cc6ecd9fe185eaab # v0.2.0
+
+      # The build Gantry deploys, kept only when every check passed and never
+      # for a pull request.
+      - name: Keep the build
+        if: ${{ success() && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gantry-build
+          path: dist
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
