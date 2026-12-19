@@ -46,7 +46,7 @@ jobs:
       - name: Collect
         if: ${{ !cancelled() }}
         # Gantry writes the release's full commit SHA here when it adds this file.
-        uses: Davidepaalte/gantry-action@90c7b35b7e2a5155c57ff603cc6ecd9fe185eaab # v0.2.0
+        uses: Davidepaalte/gantry-action@2813f860bdf1c8485941fdcb49ba99e077d7fca7 # v0.3.0
 
       # The build Gantry deploys, kept only when every check passed and never
       # for a pull request.
