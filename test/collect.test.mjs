@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { collect, dockerArgs, glob, loadScannerConfig, plan } from "../src/collect.mjs";
+import { collect, dockerArgs, glob, loadScannerConfig, plan, sbomPlan } from "../src/collect.mjs";
 
 function project(files, config = {}) {
   const root = mkdtempSync(join(tmpdir(), "gantry-collect-"));
@@ -61,10 +61,29 @@ describe("dockerArgs", () => {
   test("it runs as the runner's user, not root", () => assert.deepEqual(a.slice(a.indexOf("--user"), a.indexOf("--user") + 2), ["--user", "1001:121"]));
 });
 
+describe("sbom", () => {
+  test("Syft sees only the lockfiles and package.json, dev dependencies included", () => {
+    const root = project({ "package.json": { name: "d" }, "bun.lock": "{}", "src/a.ts": "" }, { sca: { lockfiles: ["bun.lock", "package-lock.json"] } });
+    const p = sbomPlan(root, loadScannerConfig(root));
+    assert.deepEqual(p.files, ["bun.lock", "package.json"]);
+    assert.equal(p.env.SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES, "true");
+    const a = dockerArgs(root, "syft", p.args, "1001:121", { files: p.files, env: p.env });
+    assert.ok(a.includes(`${join(root, "bun.lock")}:/src/bun.lock:ro`));
+    assert.ok(!a.includes(`${root}:/src:ro`), "the whole checkout is not mounted");
+    assert.ok(a.includes("SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true"));
+  });
+  test("no lockfile or the dependency audit off: skipped, with the reason", () => {
+    const none = project({ "package.json": { name: "d" } });
+    assert.equal(sbomPlan(none, loadScannerConfig(none)).skipped, "no lockfile");
+    const off = project({ "package-lock.json": "{}" }, { sca: { enabled: false } });
+    assert.match(sbomPlan(off, loadScannerConfig(off)).skipped, /disabled/);
+  });
+});
+
 describe("collect", () => {
   // A stand-in for Docker: writes each tool's output file and returns an exit code.
   const fake = (codes, outputs = {}) => async (args, stdoutFile) => {
-    const tool = ["gitleaks", "shellcheck", "semgrep", "osv-scanner"].find((t) => args.some((x) => x.includes(`/${t}@`)));
+    const tool = ["gitleaks", "shellcheck", "semgrep", "osv-scanner", "syft"].find((t) => args.some((x) => x.includes(`/${t}@`)));
     writeFileSync(stdoutFile, outputs[tool] ?? "{}");
     return codes[tool] ?? 0;
   };
@@ -85,6 +104,9 @@ describe("collect", () => {
     }
     assert.ok(!existsSync(join(out, ".env")), "files analysis does not read stay out of the bundle");
     assert.ok(!existsSync(join(out, "src")), "source folders stay out of the bundle");
+    assert.ok(existsSync(join(out, "scan/sbom.cdx.json")), "the SBOM is in the bundle");
+    assert.equal(manifest.syft, undefined, "the SBOM is not listed as a scanner");
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "scan/collector.json"), "utf8")).sbom, { exit: 0, version: "1.54.0", file: "sbom.cdx.json" });
   });
 
   test("a tool that could not run is recorded with its exit code, never dropped", async () => {
