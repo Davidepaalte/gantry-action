@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.0 — 2026-12-19
+
+### Changed
+
+- Template: keep the build for deploys (#4)
+
+### Other
+
+- Pin the template's action to its commit
+- Test the template's pins: every action by commit, noted version matches
+- Collect an SBOM with Syft (#5)
+
 ## v0.2.0 — 2026-12-16
 
 ### Other
