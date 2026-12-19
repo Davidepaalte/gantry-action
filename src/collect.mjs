@@ -6,7 +6,9 @@
 //
 // Output folder (the "bundle"):
 //   scan/<tool output>    gitleaks.sarif, semgrep.sarif, osv.json, shellcheck.json
-//   scan/manifest.json    each tool's exit code, or why it was skipped
+//   scan/manifest.json    each scanner's exit code, or why it was skipped
+//   scan/sbom.cdx.json    the dependency list (CycloneDX, from Syft), dev
+//                         dependencies included; collector.json says how it went
 //   webapp-pipeline.json, security/policy.json, security/baseline.json,
 //   package.json, the configured lockfiles, and the files shellcheck flagged
 //
@@ -16,7 +18,7 @@ import { cpSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFile
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const COLLECTOR_VERSION = 1;
+export const COLLECTOR_VERSION = 2;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const IMAGES = JSON.parse(readFileSync(join(HERE, "..", "images.json"), "utf8"));
 
@@ -94,12 +96,31 @@ export function plan(root, cfg) {
   ];
 }
 
+/**
+ * The SBOM: Syft reads only the lockfiles and package.json, each mounted on
+ * its own, so a checkout with node_modules or build output lists what the
+ * lockfile pins and nothing else. Dev dependencies are included because the
+ * dependency audit covers them too; Gantry marks them from package.json.
+ */
+export function sbomPlan(root, cfg) {
+  const locks = (cfg.sca.lockfiles ?? []).filter((l) => existsSync(join(root, l)));
+  if (cfg.sca.enabled === false) return { skipped: "dependency audit disabled in webapp-pipeline.json" };
+  if (!locks.length) return { skipped: "no lockfile" };
+  return {
+    files: [...locks, ...(existsSync(join(root, "package.json")) ? ["package.json"] : [])],
+    env: { SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true", SYFT_CHECK_FOR_APP_UPDATE: "false" },
+    args: ["scan", "dir:/src", "-o", "cyclonedx-json", "-q"],
+  };
+}
+
 // The project is mounted read-only, and git is told the mount is safe: the
-// container's user does not own the checkout.
-export const dockerArgs = (root, image, args, uid) => [
+// container's user does not own the checkout. With `files`, only those files
+// are mounted, each at its own path under /src.
+export const dockerArgs = (root, image, args, uid, { files, env } = {}) => [
   "run", "--rm", "--network", "bridge",
   ...(uid === undefined ? [] : ["--user", uid]),
-  "-v", `${root}:/src:ro`,
+  ...(files ? files.flatMap((f) => ["-v", `${join(root, f)}:/src/${f}:ro`]) : ["-v", `${root}:/src:ro`]),
+  ...Object.entries(env ?? {}).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
   "-e", "GIT_CONFIG_COUNT=1", "-e", "GIT_CONFIG_KEY_0=safe.directory", "-e", "GIT_CONFIG_VALUE_0=/src",
   IMAGES[image].image, ...args,
 ];
@@ -139,10 +160,20 @@ export async function collect({ root, out, timeoutSec = 300, uid, log = console.
     manifest.tools[t.tool] = { exit: code, version: IMAGES[t.image].version };
     log(`${t.tool.padEnd(12)} exit ${code} (${Math.round((Date.now() - t0) / 1000)}s)`);
   }
+  // The SBOM is not a scanner, so it stays out of manifest.json (which the
+  // engine's analysis reads as the list of scanners) and goes in collector.json.
+  const sb = sbomPlan(root, cfg);
+  if (sb.skipped) { manifest.sbom = { skipped: sb.skipped }; log(`${"syft".padEnd(12)} skipped: ${sb.skipped}`); }
+  else {
+    const t0 = Date.now();
+    const code = await runner(dockerArgs(root, "syft", sb.args, uid, { files: sb.files, env: sb.env }), join(scanDir, "sbom.cdx.json"), join(scanDir, "sbom.cdx.json.log"), timeoutSec);
+    manifest.sbom = { exit: code, version: IMAGES.syft.version, file: "sbom.cdx.json" };
+    log(`${"syft".padEnd(12)} exit ${code} (${Math.round((Date.now() - t0) / 1000)}s)`);
+  }
   manifest.finished = new Date().toISOString();
   // The tool names are the manifest's keys, as the engine's analyze reads them.
   writeFileSync(join(scanDir, "manifest.json"), JSON.stringify(Object.fromEntries(Object.entries(manifest.tools)), null, 2) + "\n");
-  writeFileSync(join(scanDir, "collector.json"), JSON.stringify({ collector: manifest.collector, started: manifest.started, finished: manifest.finished }, null, 2) + "\n");
+  writeFileSync(join(scanDir, "collector.json"), JSON.stringify({ collector: manifest.collector, started: manifest.started, finished: manifest.finished, sbom: manifest.sbom }, null, 2) + "\n");
 
   // What analysis reads besides the tools' output.
   const files = ["webapp-pipeline.json", "security/policy.json", "security/baseline.json", "package.json", ...(cfg.sca.lockfiles ?? [])];
