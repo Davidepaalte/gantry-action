@@ -31,14 +31,20 @@ jobs:
           cache: npm
 
       - name: Install
+        id: install
         run: npm ci
 
       # Checks: the project's own commands, as Gantry's pipeline lists them.
+      # Each runs even when one before it failed, so a lint error doesn't hide
+      # whether the tests and build pass.
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lint --if-present
       - name: Test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test --if-present
       - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build --if-present
 
       # Scan, and hand the raw output to Gantry. This runs even when a check
